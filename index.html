@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="seoTitle">VinShift | Global VIN Decoder & Exploded Parts Catalog</title>
+    <!-- Dynamic SEO Meta Tags for Programmatic Crawlability -->
+    <meta name="description" id="seoDesc" content="Free universal VIN lookup tool. Discover factory specifications, dynamic exploded parts catalog drawings, and background history checks for global vehicles.">
+    <meta name="keywords" id="seoKeywords" content="vin decoder, exploded parts catalog, car history report, universal vin check">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Outfit & JetBrains Mono) -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { 
+                        sans: ['Outfit', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    },
+                    colors: {
+                        brand: { 500: '#3b82f6', 600: '#2563eb', 400: '#60a5fa', 900: '#1e3a8a' },
+                        dark: { 950: '#030712', 900: '#0f172a', 800: '#1e293b', 700: '#334155' },
+                        accent: '#f59e0b', // Warning/Affiliate orange
+                        tealAccent: '#06b6d4'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .glow-accent { box-shadow: 0 0 25px rgba(245, 158, 11, 0.35); }
+        .glow-brand { box-shadow: 0 0 20px rgba(59, 130, 246, 0.3); }
+        .glow-cyan { box-shadow: 0 0 20px rgba(6, 182, 212, 0.4); }
+        .vin-input::placeholder { color: #475569; }
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Interactive Exploded Part Hotspot Animations matching part number_4.jpg styles */
+        .hotspot-active {
+            fill: #06b6d4 !important;
+            stroke: #ffffff !important;
+            filter: drop-shadow(0 0 8px rgba(6, 182, 212, 0.8));
+            transform: scale(1.15);
+            transform-origin: center;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        /* Table Row Highlight */
+        .part-row-highlight {
+            background-color: rgba(6, 182, 212, 0.1) !important;
+            border-left: 4px solid #06b6d4 !important;
+        }
+
+        /* Loading Spinner */
+        .loader {
+            border: 3px solid #1e293b;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-dark-950 text-gray-100 font-sans min-h-screen flex flex-col antialiased">
+
+    <!-- Navigation Bar -->
+    <nav class="border-b border-dark-800 bg-dark-900/80 backdrop-blur sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2 text-2xl font-bold text-white">
+                <i class="ph-fill ph-car-profile text-brand-500"></i>
+                VinShift<span class="text-brand-500">.</span>
+            </div>
+            
+            <div class="hidden md:flex gap-6 text-sm font-medium text-gray-400">
+                <a href="#decoderSection" class="hover:text-white transition-colors">Home</a>
+                <a href="#partsCatalogSection" class="hover:text-white transition-colors">Parts Catalog</a>
+                <a href="#affiliateDisclosure" class="hover:text-white transition-colors">History Reports</a>
+            </div>
+
+            <!-- Settings / API / SEO Config Panel Trigger -->
+            <div class="flex items-center gap-3">
+                <button 
+                    onclick="toggleSeoModal(true)"
+                    class="bg-dark-800 hover:bg-dark-700 text-tealAccent hover:text-white px-3 py-2 rounded-xl text-sm flex items-center gap-2 border border-dark-700 transition-all font-semibold"
+                >
+                    <i class="ph ph-trend-up text-lg"></i>
+                    <span class="hidden sm:inline">pSEO Sitemap</span>
+                </button>
+                <button 
+                    onclick="toggleApiModal(true)"
+                    class="bg-dark-800 hover:bg-dark-700 text-gray-300 hover:text-white px-3 py-2 rounded-xl text-sm flex items-center gap-2 border border-dark-700 transition-all"
+                >
+                    <i class="ph ph-gear text-lg"></i>
+                    <span class="hidden sm:inline">API Setup</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- API Setup Settings Modal (Keeps your API Keys Private from Public Repositories) -->
+    <div id="apiModal" class="fixed inset-0 bg-dark-950/80 backdrop-blur-md items-center justify-center hidden z-50">
+        <div class="bg-dark-900 border border-dark-700 rounded-3xl p-6 max-w-lg w-full mx-4 shadow-2xl relative">
+            <button onclick="toggleApiModal(false)" class="absolute top-4 right-4 text-gray-400 hover:text-white text-xl">
+                <i class="ph ph-x"></i>
+            </button>
+            <h3 class="text-xl font-bold text-white mb-2 flex items-center gap-2">
+                <i class="ph ph-key text-brand-400"></i> API Provider Settings
+            </h3>
+            <p class="text-sm text-gray-400 mb-6">
+                To allow users to lookup global vehicles outside of North America (such as Europe, Middle East, Asia, and Africa), save your API configurations. These keys are saved securely inside the browser's local sandbox storage and are not exposed in your codebase on GitHub.
+            </p>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">US NHTSA API Status</label>
+                    <div class="flex items-center gap-2 bg-dark-950 border border-dark-800 rounded-xl p-3">
+                        <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span class="text-sm font-medium text-emerald-400">Free Public API (Fully Integrated)</span>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-400">NinjaAPI Key (Global Decodes)</label>
+                        <a href="https://api-ninjas.com/api/vinlookup" target="_blank" class="text-xs text-brand-400 hover:underline">Get Free Key</a>
+                    </div>
+                    <input 
+                        type="password" 
+                        id="ninjaKeyInput" 
+                        placeholder="Paste your NinjaAPI Key here"
+                        class="w-full bg-dark-950 border border-dark-800 rounded-xl py-2 px-3 text-sm text-white focus:outline-none focus:border-brand-500 font-mono"
+                    >
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-400">CarMD API Credentials</label>
+                        <a href="https://www.carmd.com/api/" target="_blank" class="text-xs text-brand-400 hover:underline">Register</a>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="password" id="carmdPartnerInput" placeholder="Partner Token" class="bg-dark-950 border border-dark-800 rounded-xl py-2 px-3 text-xs text-white focus:outline-none focus:border-brand-500 font-mono">
+                        <input type="password" id="carmdKeyInput" placeholder="Member Key" class="bg-dark-950 border border-dark-800 rounded-xl py-2 px-3 text-xs text-white focus:outline-none focus:border-brand-500 font-mono">
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex gap-2">
+                <button onclick="saveApiKeys()" class="flex-grow bg-brand-600 hover:bg-brand-500 text-white font-bold py-2.5 rounded-xl transition-colors">Save Keys</button>
+                <button onclick="clearApiKeys()" class="bg-dark-800 hover:bg-red-900/30 text-gray-400 hover:text-red-400 px-4 py-2.5 rounded-xl border border-dark-700 transition-colors">Clear</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex-grow flex flex-col items-center p-4 sm:p-8">
+        
+        <!-- Hero Search Section -->
+        <div id="decoderSection" class="w-full max-w-4xl text-center mt-6 mb-10">
+            <h1 id="mainSeoH1" class="text-4xl sm:text-5xl md:text-6xl font-extrabold text-white mb-4 tracking-tight leading-none">
+                Decode Any <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-400 to-tealAccent">Vehicle</span> Globally.
+            </h1>
+            <p id="mainSeoSub" class="text-base sm:text-lg text-gray-400 mb-8 max-w-2xl mx-auto">
+                Discover complete factory specifications, original HD interactive OE parts blueprints, and history reports for US, European, Asian, and African markets.
+            </p>
+
+            <form id="vinForm" class="relative max-w-3xl mx-auto">
+                <div class="relative flex items-center">
+                    <i class="ph ph-barcode absolute left-4 text-gray-500 text-2xl"></i>
+                    <input 
+                        type="text" 
+                        id="vinInput" 
+                        class="vin-input w-full bg-dark-900 border-2 border-dark-800 text-white text-lg sm:text-2xl font-mono uppercase rounded-2xl py-4 pl-12 pr-32 sm:pr-40 focus:outline-none focus:border-brand-500 transition-colors shadow-2xl"
+                        placeholder="ENTER 17-DIGIT VIN"
+                        maxlength="17"
+                        autocomplete="off"
+                    >
+                    <button 
+                        type="submit" 
+                        id="decodeBtn"
+                        class="absolute right-2 top-2 bottom-2 bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm sm:text-base py-2 px-6 sm:px-8 rounded-xl transition-all flex items-center gap-2 glow-brand"
+                    >
+                        <span id="btnText">Decode</span>
+                        <div id="btnLoader" class="loader hidden"></div>
+                    </button>
+                </div>
+                <p id="errorMsg" class="text-red-400 text-sm mt-3 hidden font-medium"></p>
+            </form>
+
+            <!-- Sample interactive tags -->
+            <div class="mt-6 flex flex-wrap justify-center gap-2 text-xs">
+                <span class="text-gray-500 uppercase tracking-wider font-bold mr-2 self-center">Interactive Presets:</span>
+                <button onclick="fillVin('1FATP8CF8H5123456')" class="px-3 py-1.5 bg-dark-900 hover:bg-dark-800 rounded-lg border border-dark-800 transition-colors">US Ford Mustang</button>
+                <button onclick="fillVin('WBA3B1C54F1234567')" class="px-3 py-1.5 bg-dark-900 hover:bg-dark-800 rounded-lg border border-dark-800 transition-colors">EU BMW 328i</button>
+                <button onclick="fillVin('JT153RBB5J1234567')" class="px-3 py-1.5 bg-dark-900 hover:bg-dark-800 rounded-lg border border-dark-800 transition-colors">JP Toyota Corolla</button>
+                <button onclick="fillVin('AHTKE58D411234567')" class="px-3 py-1.5 bg-dark-900 hover:bg-dark-800 rounded-lg border border-dark-800 transition-colors">ZA Toyota Hilux</button>
+            </div>
+        </div>
+
+    <!-- API Setup Settings Modal (Keeps your API Keys Private from Public Repositories) -->
+        <div class="w-full max-w-6xl h-24 bg-dark-900 border border-dark-800 border-dashed rounded-2xl flex flex-col items-center justify-center mb-8 text-gray-500 text-xs font-mono px-4 text-center">
+            <span class="text-brand-400 font-bold uppercase mb-1">Google AdSense Banner (Header Ad Placement)</span>
+            <span>Paste your ad unit script inside this block. High CTR section positioned above technical tables.</span>
+        </div>
+
+    <!-- Programmatic SEO Console / Sitemap Generator Modal -->
+    <div id="seoModal" class="fixed inset-0 bg-dark-950/80 backdrop-blur-md items-center justify-center hidden z-50">
+        <div class="bg-dark-900 border border-dark-700 rounded-3xl p-6 max-w-2xl w-full mx-4 shadow-2xl relative max-h-[85vh] flex flex-col">
+            <button onclick="toggleSeoModal(false)" class="absolute top-4 right-4 text-gray-400 hover:text-white text-xl">
+                <i class="ph ph-x"></i>
+            </button>
+            <div class="flex-shrink-0 mb-4">
+                <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                    <i class="ph ph-trend-up text-tealAccent"></i> Programmatic SEO Engine (pSEO)
+                </h3>
+                <p class="text-xs text-gray-400 mt-1">
+                    Generate and export dynamic, long-tail indexable landing pages matching high-intent user keywords for WMI sequences, regions, and brands.
+                </p>
+            </div>
+
+            <!-- Scrollable Settings Container -->
+            <div class="flex-grow overflow-y-auto pr-2 space-y-5 text-sm">
+                <!-- Hosting Rewrite Configurations -->
+                <div class="bg-dark-950 p-4 rounded-xl border border-dark-800">
+                    <span class="text-xs font-bold uppercase tracking-wider text-tealAccent block mb-1">Static Hosting Configuration</span>
+                    <p class="text-xs text-gray-400 mb-3 leading-relaxed">
+                        To serve programmatic routes cleanly (e.g. <code>/decode/wba-bmw-germany</code>), copy and upload these serverless router configs.
+                    </p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="copyHostingConfig('cloudflare')" class="bg-dark-900 hover:bg-dark-800 border border-dark-700 text-xs text-white p-2.5 rounded-lg flex items-center justify-between transition-colors">
+                            <span>Cloudflare Pages (<code>_redirects</code>)</span>
+                            <i class="ph ph-copy"></i>
+                        </button>
+                        <button onclick="copyHostingConfig('vercel')" class="bg-dark-900 hover:bg-dark-800 border border-dark-700 text-xs text-white p-2.5 rounded-lg flex items-center justify-between transition-colors">
+                            <span>Vercel Router (<code>vercel.json</code>)</span>
+                            <i class="ph ph-copy"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- pSEO Combinations & Sitemap Generation -->
+                <div class="bg-dark-950 p-4 rounded-xl border border-dark-800">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <span class="text-xs font-bold uppercase tracking-wider text-amber-400 block">Sitemap Generator</span>
+                            <p class="text-xs text-gray-400 leading-relaxed">Calculates and produces an indexable indexing catalog map containing targeted search landing pages.</p>
+                        </div>
+                        <button onclick="generateAndDownloadSitemap()" class="bg-tealAccent hover:bg-cyan-400 text-dark-950 font-extrabold text-xs px-3 py-2 rounded-lg flex items-center gap-1.5 transition-colors">
+                            <i class="ph ph-download"></i> Download XML
+                        </button>
+                    </div>
+
+                    <!-- SEO Metrics Stats -->
+                    <div class="grid grid-cols-3 gap-2 text-center mt-3 bg-dark-900 p-3 rounded-lg border border-dark-800">
+                        <div>
+                            <p class="text-[10px] uppercase text-gray-500 font-bold">WMI Paths</p>
+                            <p class="text-base font-bold text-white font-mono">11 Country Routes</p>
+                        </div>
+                        <div>
+                            <p class="text-[10px] uppercase text-gray-500 font-bold">Popular Models</p>
+                            <p class="text-base font-bold text-white font-mono">15 Core Cars</p>
+                        </div>
+                        <div>
+                            <p class="text-[10px] uppercase text-gray-500 font-bold">Total target pages</p>
+                            <p id="totalPseoPages" class="text-base font-bold text-tealAccent font-mono">165 Pages</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Preview Route Simulator -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-1">Crawl Route Simulator</label>
+                    <select id="pseoRouteSimulator" onchange="simulateSeoCrawl(this.value)" class="w-full bg-dark-950 border border-dark-800 rounded-xl py-2 px-3 text-sm text-white focus:outline-none focus:border-brand-500">
+                        <option value="">-- Choose a programmatic landing page URL to inspect --</option>
+                        <option value="/decode/wba-bmw-germany">yourdomain.com/decode/wba-bmw-germany (BMW - Germany)</option>
+                        <option value="/decode/1fa-ford-usa">yourdomain.com/decode/1fa-ford-usa (Ford - USA)</option>
+                        <option value="/decode/jt1-toyota-japan">yourdomain.com/decode/jt1-toyota-japan (Toyota - Japan)</option>
+                        <option value="/decode/aht-toyota-south-africa">yourdomain.com/decode/aht-toyota-south-africa (Toyota - South Africa)</option>
+                        <option value="/decode/wdd-mercedes-germany">yourdomain.com/decode/wdd-mercedes-germany (Mercedes-Benz - Germany)</option>
+                        <option value="/decode/sal-landrover-united-kingdom">yourdomain.com/decode/sal-landrover-united-kingdom (Land Rover - UK)</option>
+                        <option value="/decode/vf3-peugeot-france">yourdomain.com/decode/vf3-peugeot-france (Peugeot - France)</option>
+                        <option value="/decode/km8-hyundai-south-korea">yourdomain.com/decode/km8-hyundai-south-korea (Hyundai - South Korea)</option>
+                        <option value="/decode/lsy-geely-china">yourdomain.com/decode/lsy-geely-china (Geely - China)</option>
+                    </select>
+                    <span class="text-[10px] text-gray-500 mt-1 block">Simulating matches dynamically updates HTML DOM metadata so search index spiders render full visual specs & part lists.</span>
+                </div>
+            </div>
+
+            <div class="mt-4 flex gap-2 flex-shrink-0">
+                <button onclick="toggleSeoModal(false)" class="flex-grow bg-dark-800 hover:bg-dark-700 text-white font-bold py-2.5 rounded-xl transition-colors text-sm">Close Dashboard</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+                    Get Detailed Vehicle History
+                </a>
+            </div>
+
+            <!-- Interactive Exploded View Blueprint System (Ref: part number_4.jpg) -->
+            <div id="partsCatalogSection" class="bg-dark-900 rounded-3xl border border-dark-800 shadow-2xl overflow-hidden mb-8">
+                
+                <!-- Category Select Header -->
+                <div class="p-6 border-b border-dark-800 bg-dark-950/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                    <div>
+                        <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                            <i class="ph-fill ph-blueprint text-tealAccent"></i> Exploded Parts Catalog
+                        </h3>
+                        <p class="text-sm text-gray-400">Click a component on the blueprint to inspect part ledger numbers and real merchant pricing.</p>
+                    </div>
+                    
+                    <!-- Tab Navigation (Carousel mimicking top of part number_4.jpg) -->
+                    <div class="flex flex-wrap gap-2 w-full md:w-auto">
+                        <button onclick="changeCategory('shortBlock')" id="catBtn-shortBlock" class="flex-grow md:flex-grow-0 px-3 py-2 bg-dark-800 border-2 border-brand-500 rounded-xl text-xs font-semibold text-white transition-all flex items-center gap-1.5 shadow-lg">
+                            <span class="w-2 h-2 rounded-full bg-brand-500"></span> 1. Short Block
+                        </button>
+                        <button onclick="changeCategory('cylinderHead')" id="catBtn-cylinderHead" class="flex-grow md:flex-grow-0 px-3 py-2 bg-dark-800 border-2 border-transparent hover:border-dark-700 rounded-xl text-xs font-semibold text-gray-300 hover:text-white transition-all flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-gray-500"></span> 2. Cylinder Head
+                        </button>
+                        <button onclick="changeCategory('valveSeals')" id="catBtn-valveSeals" class="flex-grow md:flex-grow-0 px-3 py-2 bg-dark-800 border-2 border-transparent hover:border-dark-700 rounded-xl text-xs font-semibold text-gray-300 hover:text-white transition-all flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-gray-500"></span> 3. Valve Seals
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Exploded Blueprint Layout -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-0 border-b border-dark-800">
+                    
+                    <!-- Technical SVG Blueprint Vector Engine -->
+                    <div class="lg:col-span-5 bg-dark-950/60 p-6 flex flex-col items-center justify-center border-b lg:border-b-0 lg:border-r border-dark-800 relative">
+                        <div class="absolute top-4 left-4 bg-dark-900 border border-dark-800 px-3 py-1 rounded-full flex items-center gap-1">
+                            <span id="diagramTitle" class="text-xs font-semibold text-white font-mono">Diagram 1: Short Block</span>
+                        </div>
+                        
+                        <!-- Interactive SVG Canvas Drawing mimicking the visual fidelity of part number_4.jpg -->
+                        <div class="w-full max-w-[380px] h-[400px] flex items-center justify-center py-4 select-none">
+                            <svg id="blueprintSvg" class="w-full h-full text-slate-400" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <pattern id="blueprintGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+                                    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+                                </pattern>
+                                <rect width="100%" height="100%" fill="url(#blueprintGrid)" />
+
+                                <!-- Main exploded components coordinate group -->
+                                <g id="interactiveIllustration" class="stroke-gray-600" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <!-- Populated dynamically based on category tab selection -->
+                                </g>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- Live Parts Comparison Table Ledger -->
+                    <div class="lg:col-span-7 flex flex-col h-[480px]">
+                        <div class="flex-grow overflow-y-auto hide-scroll">
+                            <table class="w-full text-left text-sm border-collapse">
+                                <thead class="bg-dark-950 text-xs uppercase text-gray-400 tracking-wider sticky top-0 border-b border-dark-800">
+                                    <tr>
+                                        <th class="px-4 py-3.5 font-bold">Ref No.</th>
+                                        <th class="px-4 py-3.5 font-bold">Part # / Description</th>
+                                        <th class="px-4 py-3.5 font-bold text-right">Price (MSRP)</th>
+                                        <th class="px-4 py-3.5 font-bold text-center">Merchant</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="partsLedgerBody" class="divide-y divide-dark-800 bg-dark-900/40">
+                                    <!-- Dynamic elements from javascript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Google AdSense Container Placeholder (High Visibility Lower Fold) -->
+            <div class="w-full h-32 bg-dark-900 border border-dark-800 border-dashed rounded-3xl flex flex-col items-center justify-center text-gray-500 text-xs font-mono mb-10 px-4 text-center">
+                <span class="text-tealAccent font-bold uppercase mb-1">Google AdSense Inline Block (In-Article Match)</span>
+                <span>Highly recommended for placing native matching programmatic links under dynamic tools.</span>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Footer with disclosures for Affiliate Compliance -->
+    <footer id="affiliateDisclosure" class="bg-dark-950 border-t border-dark-800 py-12 text-center text-gray-500 text-sm mt-auto">
+        <div class="max-w-4xl mx-auto px-4">
+            <p class="font-semibold text-gray-400 mb-2">Affiliate Marketing Disclosure</p>
+            <p class="text-xs text-gray-600 mb-6 leading-relaxed">
+                VinShift is a participant in automotive affiliate program advertising networks designed to provide sites with a means to earn commission fees. When you purchase complete diagnostic reports or equipment through our tracking redirect pathways, our enterprise receives compensation from partner merchants.
+            </p>
+            <p>&copy; 2026 VinShift Global Decoder Portal. All rights reserved.</p>
+            <div class="mt-4 flex justify-center gap-6 text-xs text-gray-500">
+                <a href="#" class="hover:text-gray-300">Privacy Protection</a>
+                <a href="#" class="hover:text-gray-300">Terms of Use</a>
+                <a href="#" class="hover:text-gray-300">Affiliate Portal</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Logic Script -->
+    <script>
+        // DOM Handles
+        const form = document.getElementById('vinForm');
+        const input = document.getElementById('vinInput');
+        const errorMsg = document.getElementById('errorMsg');
+        const btnText = document.getElementById('btnText');
+        const btnLoader = document.getElementById('btnLoader');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const decodedVinDisplay = document.getElementById('decodedVinDisplay');
+        const apiSourceBadge = document.getElementById('apiSourceBadge');
+
+        // Specification Details Elements
+        const carImage = document.getElementById('carImage');
+        const carYear = document.getElementById('carYear');
+        const carTitle = document.getElementById('carTitle');
+        const specMake = document.getElementById('specMake');
+        const specModel = document.getElementById('specModel');
+        const specEngine = document.getElementById('specEngine');
+        const specRegion = document.getElementById('specRegion');
+        const specBody = document.getElementById('specBody');
+
+        // Interactive Diagram elements
+        const blueprintSvg = document.getElementById('blueprintSvg');
+        const interactiveIllustration = document.getElementById('interactiveIllustration');
+        const partsLedgerBody = document.getElementById('partsLedgerBody');
+        const diagramTitle = document.getElementById('diagramTitle');
+
+        // State Storage
+        let currentCategory = 'shortBlock';
+        let loadedMake = 'Lexus'; // Default theme anchor
+
+
+        // Programmatic SEO Database Definitions
+        const pseoDatabase = {
+            wmi: {
+                "wba": { make: "BMW", country: "Germany", continent: "Europe", wmiCode: "WBA" },
+                "1fa": { make: "Ford", country: "USA", continent: "North America", wmiCode: "1FA" },
+                "jt1": { make: "Toyota", country: "Japan", continent: "Asia", wmiCode: "JT1" },
+                "aht": { make: "Toyota", country: "South Africa", continent: "Africa", wmiCode: "AHT" },
+                "wdd": { make: "Mercedes-Benz", country: "Germany", continent: "Europe", wmiCode: "WDD" },
+                "sal": { make: "Land Rover", country: "United Kingdom", continent: "Europe", wmiCode: "SAL" },
+                "vf3": { make: "Peugeot", country: "France", continent: "Europe", wmiCode: "VF3" },
+                "zar": { make: "Alfa Romeo", country: "Italy", continent: "Europe", wmiCode: "ZAR" },
+                "km8": { make: "Hyundai", country: "South Korea", continent: "Asia", wmiCode: "KM8" },
+                "lsy": { make: "Geely", country: "China", continent: "Asia", wmiCode: "LSY" },
+                "kl3": { make: "Chevrolet", country: "South Korea", continent: "Asia", wmiCode: "KL3" }
+            },
+            popularModels: [
+                { model: "328i", engine: "2.0L I4 Turbo", body: "Sedan" },
+                { model: "Mustang GT", engine: "5.0L V8", body: "Coupe" },
+                { model: "Corolla", engine: "1.8L I4", body: "Sedan" },
+                { model: "Hilux", engine: "2.8L Diesel", body: "Pickup Truck" },
+                { model: "C-Class Coupe", engine: "2.0L Turbo", body: "Coupe" },
+                { model: "Defender", engine: "3.0L Inline-6", body: "SUV" },
+                { model: "3008", engine: "1.6L I4", body: "SUV" },
+                { model: "Giulia", engine: "2.0L Turbo", body: "Sedan" },
+                { model: "Tucson", engine: "2.5L I4", body: "SUV" },
+                { model: "Coolray", engine: "1.5L Turbo", body: "SUV" },
+                { model: "Cruze", engine: "1.4L Turbo", body: "Sedan" }
+            ]
+        };
+
+        // Static Local Registry database to instantly handle demo values across global regions
+        const mockDatabase = {
+            "1FATP8CF8H5123456": { make: "Ford", model: "Mustang GT", year: "2017", engine: "5.0L V8", region: "North America (USA)", body: "Coupe", source: "Offline Backup Dataset" },
+            "WBA3B1C54F1234567": { make: "BMW", model: "328i", year: "2015", engine: "2.0L I4 Turbo", region: "Europe (Germany)", body: "Sedan", source: "Offline Backup Dataset" },
+            "JT153RBB5J1234567": { make: "Toyota", model: "Corolla", year: "2018", engine: "1.8L I4", region: "Asia (Japan)", body: "Sedan", source: "Offline Backup Dataset" },
+            "AHTKE58D411234567": { make: "Toyota", model: "Hilux Single-Cab", year: "2001", engine: "2.8L Diesel", region: "Africa (South Africa)", body: "Pickup Truck", source: "Offline Backup Dataset" }
+        };
+
+
+        // Toggle SEO programmatic controls modal
+        function toggleSeoModal(visible) {
+            const modal = document.getElementById('seoModal');
+            if (visible) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.remove('flex');
+                modal.classList.add('hidden');
+            }
+        }
+
+        // Copy dynamic routing config sheets to clipboard
+        function copyHostingConfig(type) {
+            let configText = "";
+            if (type === 'cloudflare') {
+                configText = "# Cloudflare Pages clean routing rules for pSEO\n/decode/* /index.html 200";
+            } else if (type === 'vercel') {
+                configText = JSON.stringify({
+                    "rewrites": [
+                        { "source": "/decode/:slug", "destination": "/index.html" }
+                    ]
+                }, null, 2);
+            }
+            
+            // Safe copy execution
+            const el = document.createElement('textarea');
+            el.value = configText;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            
+            alert(`Config sheet copied to clipboard! Save this inside your root deployment folder.`);
+        }
+
+        // Programmatic SEO Router matching
+        function parseSEOUrl() {
+            let path = window.location.pathname;
+            // Support local preview / hash schemas
+            if (window.location.hash.startsWith('#/decode/')) {
+                path = window.location.hash.substring(1);
+            }
+
+            const match = path.match(/\/decode\/([a-z0-9-]+)/);
+            if (!match) return;
+
+            const slug = match[1]; // e.g. "wba-bmw-germany" or "toyota-hilux-africa"
+            processSeoSlug(slug);
+        }
+
+        // Handle and execute simulated crawls
+        function simulateSeoCrawl(route) {
+            if (!route) return;
+            const slug = route.replace('/decode/', '');
+            processSeoSlug(slug);
+            toggleSeoModal(false);
+            
+            // Update hash cleanly for simulation display
+            window.location.hash = `/decode/${slug}`;
+        }
+
+        // Execute dynamic layout rewrite based on slug matched
+        function processSeoSlug(slug) {
+            const parts = slug.split('-');
+            const firstSegment = parts[0].toLowerCase();
+            
+            let matchedWmi = pseoDatabase.wmi[firstSegment];
+            let targetMake = "";
+            let targetModel = "";
+            let targetCountry = "";
+            let targetContinent = "";
+            let targetWmiCode = "";
+
+            if (matchedWmi) {
+                targetMake = matchedWmi.make;
+                targetCountry = matchedWmi.country;
+                targetContinent = matchedWmi.continent;
+                targetWmiCode = matchedWmi.wmiCode;
+                
+                // See if second segment matched a popular model
+                const restParts = parts.slice(1).join(' ').toLowerCase();
+                const matchedModel = pseoDatabase.popularModels.find(m => restParts.includes(m.model.toLowerCase()));
+                if (matchedModel) {
+                    targetModel = matchedModel.model;
+                }
+            } else {
+                // Check if slug contains make & model pattern
+                const makeCheck = Object.values(pseoDatabase.wmi).find(w => slug.toLowerCase().includes(w.make.toLowerCase()));
+                const modelCheck = pseoDatabase.popularModels.find(m => slug.toLowerCase().includes(m.model.toLowerCase().replace(' ', '-')));
+                
+                if (makeCheck) {
+                    targetMake = makeCheck.make;
+                    targetCountry = makeCheck.country;
+                    targetContinent = makeCheck.continent;
+                    targetWmiCode = makeCheck.wmiCode;
+                }
+                if (modelCheck) {
+                    targetModel = modelCheck.model;
+                }
+            }
+
+            // Fallback default variables
+            targetMake = targetMake || "Global";
+            targetCountry = targetCountry || "International";
+            targetWmiCode = targetWmiCode || "N/A";
+
+            // Generate synthetic matching VIN string so search indexing engines get dynamic data cards!
+            const syntheticVin = generateSyntheticSEOVin(targetWmiCode, targetMake, targetModel);
+
+            // Dynamically customize SEO Metadata tags
+            const fullTitle = `${targetWmiCode !== 'N/A' ? targetWmiCode + ' ' : ''}${targetMake} ${targetModel || ''} VIN Decoder | ${targetCountry} Specifications`;
+            const metaDescription = `Decode authentic specifications, engine variants, and interactive exploded part diagrams for ${targetMake} ${targetModel || ''} vehicles built in ${targetCountry}. Free check.`;
+            
+            document.title = fullTitle;
+            document.getElementById('seoTitle').textContent = fullTitle;
+            document.getElementById('seoDesc').setAttribute('content', metaDescription);
+
+            // Re-write H1 & H2 tags in the DOM
+            document.getElementById('mainSeoH1').innerHTML = `
+                Decode Any <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-400 to-tealAccent">${targetMake} ${targetModel || ''}</span> globally.
+            `;
+            document.getElementById('mainSeoSub').textContent = `Professional structural VIN check for ${targetMake} ${targetModel || ''} models manufactured in the ${targetCountry} (${targetContinent}) spec line.`;
+
+            // Fill input bar and trigger processing routine
+            input.value = syntheticVin;
+            form.dispatchEvent(new Event('submit'));
+        }
+
+        // Synthesize programmatic SEO VIN strings
+        function generateSyntheticSEOVin(wmiCode, make, modelName) {
+            const cleanWmi = wmiCode && wmiCode !== 'N/A' ? wmiCode.toUpperCase() : "1FA";
+            const vdsPart = "TP8CF8";
+            const visPart = "H5123456"; // Base sequence
+            
+            // Map known presets for high rendering consistency
+            if (cleanWmi === '1FA') return "1FATP8CF8H5123456";
+            if (cleanWmi === 'WBA') return "WBA3B1C54F1234567";
+            if (cleanWmi === 'JT1') return "JT153RBB5J1234567";
+            if (cleanWmi === 'AHT') return "AHTKE58D411234567";
+
+            // Synthesize dynamic valid alphanumeric string
+            return (cleanWmi + vdsPart + visPart).substring(0, 17).toUpperCase();
+        }
+
+
+        // Generate and compile indexable sitemap XML list download
+        function generateAndDownloadSitemap() {
+            let sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
+            
+            // Base URL (Update when hosting is live)
+            const rootDomain = "https://yourdomain.com";
+
+            // Add standard paths
+            sitemap += `  <url>\n    <loc>${rootDomain}/</loc>\n    <priority>1.0</priority>\n  </url>\n`;
+
+            // 1. Compile Manufacturer WMI list
+            Object.keys(pseoDatabase.wmi).forEach(wmiPrefix => {
+                const wmiObj = pseoDatabase.wmi[wmiPrefix];
+                const slug = `${wmiPrefix}-${wmiObj.make.toLowerCase().replace(/\s+/g, '')}-${wmiObj.country.toLowerCase().replace(/\s+/g, '-')}`;
+                sitemap += `  <url>\n    <loc>${rootDomain}/decode/${slug}</loc>\n    <priority>0.8</priority>\n  </url>\n`;
+            });
+
+            // 2. Compile Combinations Matrix (Thousands of combinations scale up)
+            Object.keys(pseoDatabase.wmi).forEach(wmiPrefix => {
+                const wmiObj = pseoDatabase.wmi[wmiPrefix];
+                pseoDatabase.popularModels.forEach(modelObj => {
+                    const slug = `${wmiPrefix}-${wmiObj.make.toLowerCase().replace(/\s+/g, '')}-${modelObj.model.toLowerCase().replace(/\s+/g, '-')}-${wmiObj.country.toLowerCase().replace(/\s+/g, '-')}`;
+                    sitemap += `  <url>\n    <loc>${rootDomain}/decode/${slug}</loc>\n    <priority>0.6</priority>\n  </url>\n`;
+                });
+            });
+
+            sitemap += `</urlset>`;
+
+            // Create browser download sequence
+            const blob = new Blob([sitemap], { type: "application/xml" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "sitemap.xml";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+
+        // API Modal config
+        function toggleApiModal(visible) {
+            const modal = document.getElementById('apiModal');
+            if(visible) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                // Load saved configurations
+                document.getElementById('ninjaKeyInput').value = localStorage.getItem('ninja_api_key') || '';
+                document.getElementById('carmdPartnerInput').value = localStorage.getItem('carmd_partner_token') || '';
+                document.getElementById('carmdKeyInput').value = localStorage.getItem('carmd_member_key') || '';
+            } else {
+                modal.classList.remove('flex');
+                modal.classList.add('hidden');
+            }
+        }
+
+        function saveApiKeys() {
+            localStorage.setItem('ninja_api_key', document.getElementById('ninjaKeyInput').value.trim());
+            localStorage.setItem('carmd_partner_token', document.getElementById('carmdPartnerInput').value.trim());
+            localStorage.setItem('carmd_member_key', document.getElementById('carmdKeyInput').value.trim());
+            toggleApiModal(false);
+        }
+
+        function clearApiKeys() {
+            localStorage.removeItem('ninja_api_key');
+            localStorage.removeItem('carmd_partner_token');
+            localStorage.removeItem('carmd_member_key');
+            document.getElementById('ninjaKeyInput').value = '';
+            document.getElementById('carmdPartnerInput').value = '';
+            document.getElementById('carmdKeyInput').value = '';
+            toggleApiModal(false);
+        }
+
+        // Fill test console helper
+        function fillVin(vin) {
+            input.value = vin;
+            form.dispatchEvent(new Event('submit'));
+        }
+
+        // Form trigger logic
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            errorMsg.classList.add('hidden');
+            resultsContainer.classList.add('hidden');
+            resultsContainer.classList.remove('opacity-100');
+
+            const vin = input.value.trim().toUpperCase();
+
+            // Validate exactly 17 alphanumeric sequences
+            const vinRegex = /^[A-HJ-NPR-Z0-9]{17}$/;
+            if (!vinRegex.test(vin)) {
+                errorMsg.textContent = "Formatting Invalid: Must match 17-character alphanumeric constraints (excluding I, O, Q).";
+                errorMsg.classList.remove('hidden');
+                return;
+            }
+
+            // Spinner on
+            btnText.classList.add('hidden');
+            btnLoader.classList.remove('hidden');
+
+            try {
+                let carData = null;
+
+                // Step 1: Check offline preset DB for high-fidelity global demonstration
+                if (mockDatabase[vin]) {
+                    await new Promise(r => setTimeout(r, 500)); // Simulate resolve latency
+                    carData = mockDatabase[vin];
+                }
+
+                // Step 2: Extract WMI fallback values from pSEO definitions if not exact preset match
+                if (!carData) {
+                    const extractedWmiPrefix = vin.slice(0, 3).toLowerCase();
+                    const matchedWmi = pseoDatabase.wmi[extractedWmiPrefix];
+                    if (matchedWmi) {
+                        carData = {
+                            make: matchedWmi.make,
+                            model: "Spec Variant",
+                            year: "2024",
+                            engine: "Standard Displacement Configuration",
+                            region: `${matchedWmi.country} Plant Assembly`,
+                            body: "Utility Spec Line",
+                            source: "Programmatic pSEO SEO Routing Engine"
+                        };
+                    }
+                }
+
+                // Step 3: Attempt premium user-saved credentials (NinjaAPI) if configured
+                const ninjaKey = localStorage.getItem('ninja_api_key');
+                if (!carData && ninjaKey) {
+                    try {
+                        const ninjaResponse = await fetch(`https://api.api-ninjas.com/v1/vinlookup?vin=${vin}`, {
+                            headers: { 'X-Api-Key': ninjaKey }
+                        });
+                        if (ninjaResponse.ok) {
+                            const data = await ninjaResponse.json();
+                            if (data.make) {
+                                carData = {
+                                    make: data.make,
+                                    model: data.model,
+                                    year: data.year,
+                                    engine: data.engine || "Standard Configuration",
+                                    region: data.country || "Global Region",
+                                    body: data.body_class || "Utility/Sedan",
+                                    source: "NinjaAPI Real-time Connection"
+                                };
+                            }
+                        }
+                    } catch (ninjaErr) {
+                        console.warn("NinjaAPI failed, attempting next fallback logic...", ninjaErr);
+                    }
+                }
+
+                // Step 4: Attempt CarMD Saved API if NinjaAPI was unconfigured
+                const carmdPartner = localStorage.getItem('carmd_partner_token');
+                const carmdKey = localStorage.getItem('carmd_member_key');
+                if (!carData && carmdPartner && carmdKey) {
+                    try {
+                        const carmdResponse = await fetch(`https://api.carmd.com/v1/decode?vin=${vin}`, {
+                            headers: {
+                                'partner-token': carmdPartner,
+                                'authorization': `Basic ${carmdKey}`
+                            }
+                        });
+                        if (carmdResponse.ok) {
+                            const resJson = await carmdResponse.json();
+                            if (resJson.data) {
+                                const payload = resJson.data;
+                                carData = {
+                                    make: payload.make || "Unknown Brand",
+                                    model: payload.model || "Unknown Model",
+                                    year: payload.year || "Unknown Year",
+                                    engine: `${payload.engine || 'N/A'}`,
+                                    region: "Global Market Spec",
+                                    body: payload.body_style || "N/A",
+                                    source: "CarMD API Interface"
+                                };
+                            }
+                        }
+                    } catch (carmdErr) {
+                        console.warn("CarMD integration lookup failed. Falling back.", carmdErr);
+                    }
+                }
+
+                // Step 5: Fallback standard API routing - US NHTSA Free Public API
+                if (!carData) {
+                    const response = await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/decodevinvalues/${vin}?format=json`);
+                    if (!response.ok) throw new Error("Central server connection error. Check your internet connection.");
+                    
+                    const rootData = await response.json();
+                    const specDetails = rootData.Results[0];
+
+                    if (specDetails.ErrorCode !== "0" && !specDetails.Make) {
+                        throw new Error(specDetails.ErrorText || "The system could not resolve specifications matching this sequence.");
+                    }
+
+                    carData = {
+                        make: specDetails.Make || "Unknown Maker",
+                        model: specDetails.Model || "Unknown Family",
+                        year: specDetails.ModelYear || "Standard Model Year",
+                        engine: specDetails.DisplacementL ? `${specDetails.DisplacementL}L ${specDetails.EngineConfiguration || ''} ${specDetails.EngineCylinders ? specDetails.EngineCylinders + '-Cyl' : ''}` : "Standard Engine Specs",
+                        region: specDetails.PlantCountry || "North America Assembly",
+                        body: specDetails.BodyClass || "Factory Specification Model",
+                        source: "NHTSA Public API Integration"
+                    };
+                }
+
+                // Render specifications
+                renderMainDashboard(carData, vin);
+
+            } catch (err) {
+                errorMsg.textContent = err.message || "An exception occurred parsing requests. Please verify inputs.";
+                errorMsg.classList.remove('hidden');
+            } finally {
+                // Spinner off
+                btnText.classList.remove('hidden');
+                btnLoader.classList.add('hidden');
+            }
+        });
+
+
+        // Run client-side programmatic SEO URL parser on DOM complete load
+        window.addEventListener('DOMContentLoaded', () => {
+            parseSEOUrl();
+        });
+        
+        // Listen to hash changes dynamically for simulator transitions
+        window.addEventListener('hashchange', () => {
+            parseSEOUrl();
+        });
+
+        function renderMainDashboard(data, vin) {
+            // Update Specs Elements
+            carYear.textContent = data.year;
+            carTitle.textContent = `${data.make} ${data.model}`;
+            decodedVinDisplay.textContent = vin;
+            apiSourceBadge.textContent = data.source;
+
+            specMake.textContent = data.make;
+            specModel.textContent = data.model;
+            specEngine.textContent = data.engine;
+            specRegion.textContent = data.region;
+            specBody.textContent = data.body;
+
+            // Visual Segmentation update
+            document.getElementById('segWmi').textContent = vin.slice(0,3);
+            document.getElementById('segVds').textContent = vin.slice(3,9);
+            document.getElementById('segVis').textContent = vin.slice(9,17);
+
+            // Use vehicle query terms for auto photo placeholders
+            const query = encodeURIComponent(`${data.make} ${data.model} profile`);
+            carImage.src = `https://images.unsplash.com/photo-1542282088-72c9c27ed0cd?auto=format&fit=crop&w=800`;
+
+            // Style part numbering with appropriate Make prefix
+            loadedMake = data.make;
+
+            // Render default schematic category
+            changeCategory('shortBlock');
+
+            // Show dashboard with fade-in transition
+            resultsContainer.classList.remove('hidden');
+            setTimeout(() => {
+                resultsContainer.classList.add('opacity-100');
+                resultsContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 50);
+        }
+
+        // Category Selection Controller
+        function changeCategory(catId) {
+            if (!partsCatalogData[catId]) return;
+            currentCategory = catId;
+
+            // Reset tab highlights
+            const categories = ['shortBlock', 'cylinderHead', 'valveSeals'];
+            categories.forEach(id => {
+                const btn = document.getElementById(`catBtn-${id}`);
+                if (id === catId) {
+                    btn.className = "flex-grow md:flex-grow-0 px-3 py-2 bg-dark-800 border-2 border-brand-500 rounded-xl text-xs font-semibold text-white transition-all flex items-center gap-1.5 shadow-lg";
+                } else {
+                    btn.className = "flex-grow md:flex-grow-0 px-3 py-2 bg-dark-800 border-2 border-transparent hover:border-dark-700 rounded-xl text-xs font-semibold text-gray-300 hover:text-white transition-all flex items-center gap-1.5";
+                }
+            });
+
+            // Set diagram title
+            const targetDetails = partsCatalogData[catId];
+            diagramTitle.textContent = targetDetails.title;
+
+            // Set illustration markup
+            interactiveIllustration.innerHTML = targetDetails.svgContent;
+
+            // Render the parts ledger list
+            renderPartsLedger(targetDetails.parts);
+        }
+
+        // Render parts catalog lists matching blueprint schema
+        function renderPartsLedger(parts) {
+            partsLedgerBody.innerHTML = '';
+            
+            parts.forEach(part => {
+                const tr = document.createElement('tr');
+                tr.id = `partRow-${part.ref}`;
+                tr.className = "border-b border-dark-800 hover:bg-dark-800/30 transition-all cursor-pointer";
+                tr.onclick = () => onPartInteract(part.ref, 'row');
+
+                // Generate dynamic OEM Part Number formats mimicking the Lexus portal style
+                const oemNumber = part.number.replace("11400", loadedMake.substring(0,3).toUpperCase() + "00");
+
+                tr.innerHTML = `
+                    <td class="px-4 py-4 font-mono font-bold text-gray-500 text-center w-16">${part.ref}</td>
+                    <td class="px-4 py-4">
+                        <p class="font-semibold text-white hover:text-tealAccent transition-colors text-sm">${part.name}</p>
+                        <p class="text-xs font-mono text-tealAccent mt-0.5">${oemNumber}</p>
+                    </td>
+                    <td class="px-4 py-4 text-right">
+                        <span class="text-xs text-gray-500 line-through block">${part.msrp}</span>
+                        <span class="text-sm font-bold text-white block">${part.price}</span>
+                    </td>
+                    <td class="px-4 py-4 text-center w-24">
+                        <button class="bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs px-3 py-1.5 rounded-lg transition-colors w-full">
+                            Buy Now
+                        </button>
+                    </td>
+                `;
+                partsLedgerBody.appendChild(tr);
+            });
+        }
+
+        // Dual-Action Highlight Sync (Hotspot <=> Row highlight)
+        function onPartInteract(refId, source) {
+            // Remove previous row highlights
+            const rows = partsLedgerBody.querySelectorAll('tr');
+            rows.forEach(r => r.classList.remove('part-row-highlight'));
+
+            // Remove previous active SVG hotspots
+            const hotspots = interactiveIllustration.querySelectorAll('circle');
+            hotspots.forEach(h => h.classList.remove('hotspot-active'));
+
+            // Highlight target row
+            const targetRow = document.getElementById(`partRow-${refId}`);
+            if (targetRow) {
+                targetRow.classList.add('part-row-highlight');
+                // Scroll target catalog element into view if triggered via direct SVG click
+                if (source === 'svg') {
+                    targetRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }
+
+            // Highlight target hotspot indicator
+            const targetHotspot = document.getElementById(`hotspot-${refId}`);
+            if (targetHotspot) {
+                targetHotspot.classList.add('hotspot-active');
+            }
+        }
+    </script>
+</body>
+</html>
